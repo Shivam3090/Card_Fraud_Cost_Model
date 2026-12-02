@@ -6,7 +6,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import roc_auc_score, average_precision_score
 
 from src.fraud.generate import generate
-from src.fraud.features import make_features, split_by_time, Features
+from src.fraud.features import make_features, plot_cost_curve, split_by_time, Features
 from src.fraud.evaluate import net_value, best_threshold
 
 
@@ -54,6 +54,40 @@ def main():
     print(f"Rules:          ${rules_value:,.0f}")
     print(f"Probability:    ${v_p:,.0f}  (threshold {t_p:.2f})")
     print(f"Expected loss:  ${v_e:,.0f}  (threshold ${t_e})")
+
+    fraud = y == 1
+    total_fraud_dollars = amount[fraud].sum()
+    for name, flagged in (
+        ("Rules", rules.to_numpy(dtype=bool)),
+        ("Probability", scores >= t_p),
+        ("Expected loss", expected_loss >= t_e),
+    ):
+        caught = flagged & fraud
+        share_stopped = (
+            f"{amount[caught].sum() / total_fraud_dollars:.1%}"
+            if total_fraud_dollars
+            else "N/A"
+        )
+        print(
+            f"{name}: {flagged.sum():,} alerts, {share_stopped} of fraud dollars stopped"
+        )
+
+    from pathlib import Path
+
+    Path("reports").mkdir(exist_ok=True)
+    plot_cost_curve(
+        np.arange(0, 300, 2), curve_e, rules_value, t_e, "reports/cost_curve.png"
+    )
+
+    def summary(name, flagged):
+        flagged = np.asarray(flagged, dtype=bool)
+        caught = flagged & (y == 1)
+        share = ...  # TODO: amount of caught fraud / total fraud amount
+        print(f"{name:<15} alerts {flagged.sum():>4}   fraud $ stopped {share:.0%}")
+
+        summary("Rules", rules)
+        summary("Probability", scores >= t_p)
+        summary("Expected loss", expected_loss >= t_e)
 
 
 if __name__ == "__main__":
