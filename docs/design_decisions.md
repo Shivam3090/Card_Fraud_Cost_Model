@@ -34,7 +34,7 @@ The model should only be evaluated on data it has not been trained on.
 
 ## What should we tell the customer? 
 - The three reason codes are more useful if they describe the factors that actually drove the decision in plain language. “We couldn’t verify the device used for this purchase,” for example, gives the customer something to confirm or correct. “Your fraud score was 82%” only gives them a number.
-Regulators care because specific reasons let people identify errors and help examiners check what drove a decision. For covered For a Canadian bank, OSFI Guideline E-23 expects models to be understood, documented and monitored, and reason codes support that." An interviewer at a Canadian bank will notice which country's rules you cite. A routine point-of-sale card decline generally falls outside that rule. CFPB Regulation B § 1002.9 · CFPB Regulation B § 1002.2
+Regulators care because specific reasons let people find errors and let examiners check what drove a decision. For a Canadian bank, OSFI Guideline E-23 expects models to be understood, documented and monitored, and reason codes support that.
 
 ## Why load the model once?
 -Loading the model reads and deserializes it from disk. Doing that once at startup lets each request reuse the in-memory model, reducing latency and avoiding repeated disk I/O. A missing model also fails at startup, before the API accepts traffic.
