@@ -40,6 +40,22 @@ def main():
     print(f" Rules PR AUC: {average_precision_score(y_test, rules):.3f}")
 
 
+y, amount = y_test.values, test["amount"].values
+
+rules_value = net_value(rules, y, amount)
+
+# A) rank by probability
+t_p, v_p, curve_p = best_threshold(scores, y, amount, np.arange(0.01, 0.99, 0.01))
+
+# B) rank by expected loss = probability * amount
+expected_loss = scores * amount
+t_e, v_e, curve_e = best_threshold(expected_loss, y, amount, np.arange(0, 300, 2))
+
+print(f"Rules:          ${rules_value:,.0f}")
+print(f"Probability:    ${v_p:,.0f}  (threshold {t_p:.2f})")
+print(f"Expected loss:  ${v_e:,.0f}  (threshold ${t_e})")
+
+
 if __name__ == "__main__":
     main()
 
@@ -59,20 +75,7 @@ If we fit the model on the test set, we are leaking information about the test s
 which can lead to overfitting and an overly optimistic estimate of performance. 
 The model should only be evaluated on data it has not been trained on.
 """
-y, amount = y_test.values, test["amount"].values
 
-rules_value = net_value(rules, y, amount)
-
-# A) rank by probability
-t_p, v_p, curve_p = best_threshold(scores, y, amount, np.arange(0.01, 0.99, 0.01))
-
-# B) rank by expected loss = probability * amount
-expected_loss = scores * amount
-t_e, v_e, curve_e = best_threshold(expected_loss, y, amount, np.arange(0, 300, 2))
-
-print(f"Rules:          ${rules_value:,.0f}")
-print(f"Probability:    ${v_p:,.0f}  (threshold {t_p:.2f})")
-print(f"Expected loss:  ${v_e:,.0f}  (threshold ${t_e})")
 
 # Why can probability × amount save the same dollars with fewer alerts?
 # Probability alone puts the most suspicious transactions first.
