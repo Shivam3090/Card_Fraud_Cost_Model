@@ -39,21 +39,21 @@ def main():
     print(f" Model PR AUC: {average_precision_score(y_test, scores):.3f}")
     print(f" Rules PR AUC: {average_precision_score(y_test, rules):.3f}")
 
+    # --- Cost evaluation ---
+    y, amount = y_test.values, test["amount"].values
 
-y, amount = y_test.values, test["amount"].values
+    rules_value = net_value(rules, y, amount)
 
-rules_value = net_value(rules, y, amount)
+    # A) rank by probability
+    t_p, v_p, curve_p = best_threshold(scores, y, amount, np.arange(0.01, 0.99, 0.01))
 
-# A) rank by probability
-t_p, v_p, curve_p = best_threshold(scores, y, amount, np.arange(0.01, 0.99, 0.01))
+    # B) rank by expected loss = probability * amount
+    expected_loss = scores * amount
+    t_e, v_e, curve_e = best_threshold(expected_loss, y, amount, np.arange(0, 300, 2))
 
-# B) rank by expected loss = probability * amount
-expected_loss = scores * amount
-t_e, v_e, curve_e = best_threshold(expected_loss, y, amount, np.arange(0, 300, 2))
-
-print(f"Rules:          ${rules_value:,.0f}")
-print(f"Probability:    ${v_p:,.0f}  (threshold {t_p:.2f})")
-print(f"Expected loss:  ${v_e:,.0f}  (threshold ${t_e})")
+    print(f"Rules:          ${rules_value:,.0f}")
+    print(f"Probability:    ${v_p:,.0f}  (threshold {t_p:.2f})")
+    print(f"Expected loss:  ${v_e:,.0f}  (threshold ${t_e})")
 
 
 if __name__ == "__main__":
