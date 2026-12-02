@@ -18,7 +18,7 @@ def make_features(df: pd.DataFrame) -> pd.DataFrame:
     """Create features for the fraud model."""
     out = df.copy()
     out["log_amount"] = np.log1p(out["amount"])
-    out["log_distance"] = np.log1p(out["distance"])
+    out["log_distance"] = np.log1p(out["distance_km"])
     return out
 
 
