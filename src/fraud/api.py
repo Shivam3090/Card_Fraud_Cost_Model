@@ -36,11 +36,12 @@ def score(tx: Transaction):
     prob = float(model.predict_proba(df[Features])[0, 1])
     expected_loss = prob * tx.amount
 
-    decision = (
-        "flagged" if expected_loss >= threshold and (prob > 0.8) else "not flagged"
-    )
-    sms_confirmation = "yes" if expected_loss >= threshold else "no"
-    approve = "yes" if expected_loss < threshold else "no"
+    if expected_loss >= threshold and prob >= 0.8:
+        decision = "decline"
+    elif expected_loss >= threshold:
+        decision = "sms_confirm"
+    else:
+        decision = "approve"
 
     reasons = reason_codes(model, df[Features]).iloc[0]
 
@@ -48,7 +49,5 @@ def score(tx: Transaction):
         "probability": round(prob, 4),
         "expected_loss": round(expected_loss, 2),
         "decision": decision,
-        "sms_confirmation": sms_confirmation,
-        "approve": approve,
         "reasons": [r for r in reasons.split(", ") if r],
     }
