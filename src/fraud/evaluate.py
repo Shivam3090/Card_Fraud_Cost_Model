@@ -1,5 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
+import pandas as pd
 
 REVIEW_COST = 9  # analyst cost per alert ($)
 FRICTION_COST = 15  # customer friction per false alert ($)
@@ -39,3 +40,28 @@ def plot_cost_curve(thresholds, values, rules_value, best_t, path):
     ax.legend()
     fig.tight_layout()
     fig.savefig(path, dpi=150)
+
+
+REASON_TEXT = {
+    "log_amount": "Transaction amount is unusually high",
+    "card_not_present": "Card not present (online or phone)",
+    "new_device": "New device for this card",
+    "overnight": "Transaction occurred overnight",
+    "log_distance": "Transaction is unusually far from home",
+    "velocity_1h": "Many transactions in the last hour",
+    "merchant_risk": "Merchant has a high risk score",
+}
+
+
+def reason_codes(model, X: pd.DataFrame, top_n: int = 3) -> pd.Series:
+    """Top features pushing each row toward fraud. as readable text."""
+    scaler = model.named_steps["standardscaler"]
+    lr = model.named_steps["logisticregression"]
+    contributions = X * lr.coef_
+    contributions = pd.DataFrame(contributions, columns=X.columns, index=X.index)
+
+    def top_reasons(row):
+        best = row.sort_values(ascending=False).head(top_n)
+        return ", ".join(REASON_TEXT[f] for f, v in best.items() if v > 0)
+
+    return contributions.apply(top_reasons, axis=1)

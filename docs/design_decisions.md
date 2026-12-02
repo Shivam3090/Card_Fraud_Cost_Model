@@ -27,3 +27,11 @@ The model should only be evaluated on data it has not been trained on.
 - The break-even threshold goes up. With a score of probability × amount,
  an alert now needs to prevent at least $30 in expected loss to cover its review cost.
  For example, a transaction with $20 in expected fraud loss clears the $9 cutoff but falls below the $30 cutoff.
+
+
+## Why multiply by the scaled value? 
+- The logistic regression learned its coefficients from standardized inputs. If a transaction amount is two standard deviations above the training average, the model sees 2. Multiplying the coefficient by 2 gives that feature’s contribution to the prediction in log-odds. Multiplying it by the dollar amount would mix units and give the wrong contribution.
+
+## What should we tell the customer? 
+- The three reason codes are more useful if they describe the factors that actually drove the decision in plain language. “We couldn’t verify the device used for this purchase,” for example, gives the customer something to confirm or correct. “Your fraud score was 82%” only gives them a number.
+Regulators care because specific reasons let people identify errors and help examiners check what drove a decision. For covered U.S. credit adverse actions, Regulation B requires specific principal reasons. A routine point-of-sale card decline generally falls outside that rule. CFPB Regulation B § 1002.9 · CFPB Regulation B § 1002.2

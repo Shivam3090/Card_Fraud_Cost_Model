@@ -7,7 +7,7 @@ from sklearn.metrics import roc_auc_score, average_precision_score
 
 from src.fraud.generate import generate
 from src.fraud.features import make_features, split_by_time, Features
-from src.fraud.evaluate import net_value, best_threshold, plot_cost_curve
+from src.fraud.evaluate import net_value, best_threshold, plot_cost_curve, reason_codes
 
 
 def rules_engine(df: pd.DataFrame) -> pd.Series:
@@ -78,6 +78,24 @@ def main():
     plot_cost_curve(
         np.arange(0, 300, 2), curve_e, rules_value, t_e, "reports/cost_curve.png"
     )
+
+    alerts = test.assign(probability=scores, expected_loss=expected_loss)
+    alerts = (
+        alerts[alerts["expected_loss"] >= t_e]
+        .sort_values("expected_loss", ascending=False)
+        .head(5)
+    )
+    alerts["reasons"] = reason_codes(model, alerts[Features])
+
+    print(
+        alerts[["amount", "probability", "expected_loss", "is_fraud", "reasons"]]
+        .round(2)
+        .to_string(index=False)
+    )
+
+    lr = model.named_steps["logisticregression"]
+    weights = pd.Series(lr.coef_[0], index=Features).sort_values(ascending=False)
+    print(weights.round(2))
 
 
 if __name__ == "__main__":
