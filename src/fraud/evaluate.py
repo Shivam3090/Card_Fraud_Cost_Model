@@ -57,7 +57,7 @@ def reason_codes(model, X: pd.DataFrame, top_n: int = 3) -> pd.Series:
     """Top features pushing each row toward fraud. as readable text."""
     scaler = model.named_steps["standardscaler"]
     lr = model.named_steps["logisticregression"]
-    contributions = X * lr.coef_
+    contributions = scaler.transform(X) * lr.coef_
     contributions = pd.DataFrame(contributions, columns=X.columns, index=X.index)
 
     def top_reasons(row):
