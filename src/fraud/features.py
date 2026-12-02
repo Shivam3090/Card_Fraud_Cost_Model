@@ -28,16 +28,3 @@ def split_by_time(df: pd.DataFrame, train_frac: float = 0.7):
     cut = int(len(df) * train_frac)
     train, test = df.iloc[:cut], df.iloc[cut:]
     return train, test
-
-
-def plot_cost_curve(thresholds, values, rules_value, best_t, path):
-    """Net value at each threshold, with the rules engine as a reference line."""
-    fig, ax = plt.subplots(figsize=(8, 4.5))
-    ax.plot(thresholds, values, label="Model (expected-loss ranking)")
-    ax.axhline(rules_value, linestyle="--", color="gray", label="Rules engine")
-    ax.axvline(best_t, linestyle=":", color="red", label=f"Best threshold ${best_t}")
-    ax.set_xlabel("Alert when expected loss exceeds ($)")
-    ax.set_ylabel("Net value on test set ($)")
-    ax.legend()
-    fig.tight_layout()
-    fig.savefig(path, dpi=150)

@@ -51,9 +51,9 @@ def main():
     expected_loss = scores * amount
     t_e, v_e, curve_e = best_threshold(expected_loss, y, amount, np.arange(0, 300, 2))
 
-    print(f"Rules:          ${rules_value:,.0f}")
-    print(f"Probability:    ${v_p:,.0f}  (threshold {t_p:.2f})")
-    print(f"Expected loss:  ${v_e:,.0f}  (threshold ${t_e})")
+    print(f"Rules:${rules_value:,.0f}")
+    print(f"Probability:${v_p:,.0f}  (threshold {t_p:.2f})")
+    print(f"Expected loss:${v_e:,.0f}  (threshold ${t_e})")
 
     fraud = y == 1
     total_fraud_dollars = amount[fraud].sum()
