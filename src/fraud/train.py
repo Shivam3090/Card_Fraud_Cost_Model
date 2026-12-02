@@ -35,9 +35,9 @@ def main():
 
     print(f"Test rows: {len(test)}, fraud cases: {y_test.sum()}")
     print(f"Model ROC AUC: {roc_auc_score(y_test, scores):.3f}")
-    print(f" Rules ROC AUC: {roc_auc_score(y_test, rules):.3f}")
-    print(f" Model PR AUC: {average_precision_score(y_test, scores):.3f}")
-    print(f" Rules PR AUC: {average_precision_score(y_test, rules):.3f}")
+    print(f"Rules ROC AUC: {roc_auc_score(y_test, rules):.3f}")
+    print(f"Model PR AUC: {average_precision_score(y_test, scores):.3f}")
+    print(f"Rules PR AUC: {average_precision_score(y_test, rules):.3f}")
 
     # --- Cost evaluation ---
     y, amount = y_test.values, test["amount"].values

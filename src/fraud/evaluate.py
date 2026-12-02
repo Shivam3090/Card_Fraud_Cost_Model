@@ -33,6 +33,9 @@ def plot_cost_curve(thresholds, values, rules_value, best_t, path):
     ax.axvline(best_t, linestyle=":", color="red", label=f"Best threshold ${best_t}")
     ax.set_xlabel("Alert when expected loss exceeds ($)")
     ax.set_ylabel("Net value on test set ($)")
+    top = max(max(values), rules_value)
+    ax.set_ylim(0, top * 1.15)  # zoom in on the useful range
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"${v:,.0f}"))
     ax.legend()
     fig.tight_layout()
     fig.savefig(path, dpi=150)
