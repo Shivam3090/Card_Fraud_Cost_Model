@@ -1,4 +1,5 @@
 import pandas as pd
+import numpy as np
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
@@ -6,6 +7,7 @@ from sklearn.metrics import roc_auc_score, average_precision_score
 
 from src.fraud.generate import generate
 from src.fraud.features import make_features, split_by_time, Features
+from src.fraud.evaluate import net_value, best_threshold
 
 
 def rules_engine(df: pd.DataFrame) -> pd.Series:
@@ -57,3 +59,29 @@ If we fit the model on the test set, we are leaking information about the test s
 which can lead to overfitting and an overly optimistic estimate of performance. 
 The model should only be evaluated on data it has not been trained on.
 """
+y, amount = y_test.values, test["amount"].values
+
+rules_value = net_value(rules, y, amount)
+
+# A) rank by probability
+t_p, v_p, curve_p = best_threshold(scores, y, amount, np.arange(0.01, 0.99, 0.01))
+
+# B) rank by expected loss = probability * amount
+expected_loss = scores * amount
+t_e, v_e, curve_e = best_threshold(expected_loss, y, amount, np.arange(0, 300, 2))
+
+print(f"Rules:          ${rules_value:,.0f}")
+print(f"Probability:    ${v_p:,.0f}  (threshold {t_p:.2f})")
+print(f"Expected loss:  ${v_e:,.0f}  (threshold ${t_e})")
+
+# Why can probability × amount save the same dollars with fewer alerts?
+# Probability alone puts the most suspicious transactions first.
+# Multiplying by amount puts the transactions with the most expected fraud dollars at stake first.
+# For example, a 20% fraud chance on $500 represents $100 in expected fraud loss, while an 80% chance on $50 represents $40.
+# If each alert takes one review and catching fraud prevents the full loss,
+# that ordering can reach the same dollar target with fewer reviews.
+
+# What happens if review cost rises from $9 to $30?
+# The break-even threshold goes up. With a score of probability × amount,
+# an alert now needs to prevent at least $30 in expected loss to cover its review cost.
+# For example, a transaction with $20 in expected fraud loss clears the $9 cutoff but falls below the $30 cutoff.
