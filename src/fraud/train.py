@@ -1,5 +1,6 @@
 import pandas as pd
 import numpy as np
+import joblib
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
@@ -51,8 +52,8 @@ def main():
     expected_loss = scores * amount
     t_e, v_e, curve_e = best_threshold(expected_loss, y, amount, np.arange(0, 300, 2))
 
-    print(f"Rules:${rules_value:,.0f}")
-    print(f"Probability:${v_p:,.0f}  (threshold {t_p:.2f})")
+    print(f"Rules: ${rules_value:,.0f}")
+    print(f"Probability: ${v_p:,.0f}  (threshold {t_p:.2f})")
     print(f"Expected loss:${v_e:,.0f}  (threshold ${t_e})")
 
     fraud = y == 1
@@ -96,6 +97,10 @@ def main():
     lr = model.named_steps["logisticregression"]
     weights = pd.Series(lr.coef_[0], index=Features).sort_values(ascending=False)
     print(weights.round(2))
+
+    Path("models").mkdir(exist_ok=True)
+    joblib.dump({"model": model, "threshold": t_e}, "models/fraud_model.joblib")
+    print("Saved models/fraud_model.joblib")
 
 
 if __name__ == "__main__":
