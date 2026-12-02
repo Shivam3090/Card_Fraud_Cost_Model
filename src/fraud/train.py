@@ -6,8 +6,8 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import roc_auc_score, average_precision_score
 
 from src.fraud.generate import generate
-from src.fraud.features import make_features, plot_cost_curve, split_by_time, Features
-from src.fraud.evaluate import net_value, best_threshold
+from src.fraud.features import make_features, split_by_time, Features
+from src.fraud.evaluate import net_value, best_threshold, plot_cost_curve
 
 
 def rules_engine(df: pd.DataFrame) -> pd.Series:
@@ -79,46 +79,6 @@ def main():
         np.arange(0, 300, 2), curve_e, rules_value, t_e, "reports/cost_curve.png"
     )
 
-    def summary(name, flagged):
-        flagged = np.asarray(flagged, dtype=bool)
-        caught = flagged & (y == 1)
-        share = ...  # TODO: amount of caught fraud / total fraud amount
-        print(f"{name:<15} alerts {flagged.sum():>4}   fraud $ stopped {share:.0%}")
-
-        summary("Rules", rules)
-        summary("Probability", scores >= t_p)
-        summary("Expected loss", expected_loss >= t_e)
-
 
 if __name__ == "__main__":
     main()
-
-
-"""
-Why StandardScaler before logistic regression? What would go wrong without it?
-- Features can have very different scales, like transaction amount in dollars and a yes/no flag coded as 0 or 1. With the default L2 regularization,
- a feature measured in larger units can have the same effect on a prediction with a smaller coefficient, so it gets penalized less.
-   StandardScaler puts features on a comparable scale and can help the solver converge. Without scaling, the model can still work, but the units can affect what it learns.
-Why report PR AUC as well as ROC AUC when fraud is under 1% of transactions?
-- When fraud is under 1%, even a small false-positive rate can flag a lot of legitimate transactions. 
-ROC AUC measures how well the model ranks fraud above normal transactions. PR AUC adds the view that matters for a fraud review queue: 
-as we catch more of the actual fraud, how many of our alerts are truly fraud?
-Why fit the model only on X_train, and never on the test set?
-- The test set is meant to simulate new data that the model has never seen. 
-If we fit the model on the test set, we are leaking information about the test set into the model, 
-which can lead to overfitting and an overly optimistic estimate of performance. 
-The model should only be evaluated on data it has not been trained on.
-"""
-
-
-# Why can probability × amount save the same dollars with fewer alerts?
-# Probability alone puts the most suspicious transactions first.
-# Multiplying by amount puts the transactions with the most expected fraud dollars at stake first.
-# For example, a 20% fraud chance on $500 represents $100 in expected fraud loss, while an 80% chance on $50 represents $40.
-# If each alert takes one review and catching fraud prevents the full loss,
-# that ordering can reach the same dollar target with fewer reviews.
-
-# What happens if review cost rises from $9 to $30?
-# The break-even threshold goes up. With a score of probability × amount,
-# an alert now needs to prevent at least $30 in expected loss to cover its review cost.
-# For example, a transaction with $20 in expected fraud loss clears the $9 cutoff but falls below the $30 cutoff.

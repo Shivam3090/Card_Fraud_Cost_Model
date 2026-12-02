@@ -23,3 +23,16 @@ def best_threshold(score, y, amount, thresholds):
     values = [net_value(score >= t, y, amount) for t in thresholds]
     i = int(np.argmax(values))
     return thresholds[i], values[i], values
+
+
+def plot_cost_curve(thresholds, values, rules_value, best_t, path):
+    """Net value at each threshold, with the rules engine as a reference line."""
+    fig, ax = plt.subplots(figsize=(8, 4.5))
+    ax.plot(thresholds, values, label="Model (expected-loss ranking)")
+    ax.axhline(rules_value, linestyle="--", color="gray", label="Rules engine")
+    ax.axvline(best_t, linestyle=":", color="red", label=f"Best threshold ${best_t}")
+    ax.set_xlabel("Alert when expected loss exceeds ($)")
+    ax.set_ylabel("Net value on test set ($)")
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
