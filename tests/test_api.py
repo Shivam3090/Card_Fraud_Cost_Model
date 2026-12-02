@@ -33,5 +33,6 @@ def test_bad_input_is_rejected():
         "overnight": 0,
         "merchant_risk": 0.75,
     }
-    # TODO: assert the status code FastAPI returns for invalid input
-    assert client.post("/score", json=tx).status_code == 422
+    response = client.post("/score", json=tx)
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "amount"]
