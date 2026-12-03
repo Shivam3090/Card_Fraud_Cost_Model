@@ -1,4 +1,4 @@
-# Card_Fraud_Cost_Model
+# Card Fraud Cost Model
 
 ## Run the scoring API locally
 

@@ -1,6 +1,7 @@
 import pandas as pd
 import numpy as np
 import joblib
+from pathlib import Path
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
@@ -54,7 +55,7 @@ def main():
 
     print(f"Rules: ${rules_value:,.0f}")
     print(f"Probability: ${v_p:,.0f}  (threshold {t_p:.2f})")
-    print(f"Expected loss:${v_e:,.0f}  (threshold ${t_e})")
+    print(f"Expected loss: ${v_e:,.0f}  (threshold ${t_e})")
 
     fraud = y == 1
     total_fraud_dollars = amount[fraud].sum()
@@ -72,8 +73,6 @@ def main():
         print(
             f"{name}: {flagged.sum():,} alerts, {share_stopped} of fraud dollars stopped"
         )
-
-    from pathlib import Path
 
     Path("reports").mkdir(exist_ok=True)
     plot_cost_curve(
@@ -101,6 +100,11 @@ def main():
     Path("models").mkdir(exist_ok=True)
     joblib.dump({"model": model, "threshold": t_e}, "models/fraud_model.joblib")
     print("Saved models/fraud_model.joblib")
+
+    train_all, test = split_by_time(df)
+    train, valid = split_by_time(
+        train_all, train_frac=0.8
+    )  # last 20% of training = validation
 
 
 if __name__ == "__main__":
