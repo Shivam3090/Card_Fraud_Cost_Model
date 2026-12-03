@@ -3,7 +3,7 @@ from src.fraud.generate import generate
 from src.fraud.features import make_features, split_by_time, Features
 
 
-def test_features_exit_and_have_no_missing_values():
+def test_features_exist_and_have_no_missing_values():
     df = make_features(generate(n=2_000))
     assert all(col in df.columns for col in Features)
     assert df[Features].isna().sum().sum() == 0

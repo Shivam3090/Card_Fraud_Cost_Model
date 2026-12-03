@@ -1,22 +1,119 @@
-# Card Fraud Cost Model
+# Card fraud cost model
 
-## Run the scoring API locally
+A fraud detection model for a Canadian retail bank scenario that ranks alerts by **expected dollar loss** instead of fraud probability, then serves decisions with reason codes through a FastAPI service in Docker.
 
-From the repository root, install the dependencies, train the model, and start the API.
+![Net value by alert threshold](reports/cost_curve.png)
 
-```sh
+## The result
+
+On 18,000 unseen test transactions, the model beats the bank's rules engine by **$7,166** in net value. Ranking alerts by expected loss stops the same share of fraud dollars as ranking by probability with **48% fewer alerts**.
+
+| Approach | Alerts | Fraud caught | Fraud dollars stopped | Net value |
+| --- | ---: | ---: | ---: | ---: |
+| Rules engine | 152 | 34 | 61.8% | $25,880 |
+| Model, ranked by probability | 253 | 89 | 75.5% | $30,757 |
+| **Model, ranked by expected loss** | **131** | **62** | **75.0%** | **$33,046** |
+
+Net value = fraud dollars stopped − $9 analyst review per alert − $15 customer friction per false alert. Both thresholds were chosen on a separate validation period, then applied once to the test period.
+
+## Key findings
+
+- **The model ranks fraud far better than the rules:** ROC AUC 0.938 against 0.604, and PR AUC 0.481 against 0.055. With only 0.88% of test transactions being fraud, a random guess would score a PR AUC of about 0.009.
+- **Probability alone is the wrong ranking for a bank.** A 20% chance on a $500 purchase puts $100 at risk; an 80% chance on a $50 purchase puts $40 at risk. Ranking by probability × amount focuses analysts on the dollars at stake.
+- **The best alert line is $42 of expected loss,** well above the $9 review cost, because every false alert also costs $15 in customer friction. Net value stays flat from about $20 to $50, so the recommendation isn't fragile to small cost changes.
+- **Distance from home and transaction amount are the strongest signals** (model weights 1.16 and 1.01); overnight timing is the weakest (0.35).
+
+## How it works
+
+1. **Synthetic data:** 60,000 card transactions over 90 days with a 0.83% fraud rate, generated with a fixed seed (`src/fraud/generate.py`).
+2. **Features:** log of amount and distance, card not present, new device, overnight, transactions in the last hour, merchant risk (`src/fraud/features.py`).
+3. **Time-based split:** the first 56% of time to train, the next 14% to choose thresholds, the last 30% to test. A test proves no training transaction is later than any test transaction, so nothing leaks from the future.
+4. **Model:** standardized features and logistic regression in a scikit-learn pipeline (`src/fraud/train.py`).
+5. **Cost-based thresholds:** every threshold from $0 to $300 is scored by net value on the validation period (`src/fraud/evaluate.py`).
+6. **Reason codes:** each feature's contribution (coefficient × scaled value) gives the top three reasons behind every alert.
+7. **Scoring API:** FastAPI validates input, scores one transaction and returns a single decision: `decline`, `sms_confirm` or `approve` (`src/fraud/api.py`).
+
+## Try the API
+
+```bash
+curl -X POST http://localhost:8000/score \
+  -H "Content-Type: application/json" \
+  -d '{"amount": 640, "card_not_present": 1, "new_device": 1, "overnight": 0,
+       "distance_km": 420, "velocity_1h": 3, "merchant_risk": 0.75}'
+```
+
+```json
+{
+  "probability": 0.995,
+  "expected_loss": 636.8,
+  "decision": "decline",
+  "reasons": [
+    "Transaction is unusually far from home",
+    "Transaction amount is unusually high",
+    "New device for this card"
+  ]
+}
+```
+
+A normal $45 purchase nearby returns `"decision": "approve"` with no reasons. Invalid input, such as a negative amount, returns HTTP 422.
+
+## Run it locally
+
+From the repository root:
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate          # Windows
+source .venv/bin/activate       # Mac or Linux
+
 python -m pip install -r requirements.txt
-python -m src.fraud.train
+python -m src.fraud.train       # trains the model and saves models/fraud_model.joblib
+python -m pytest                # 5 tests
 python -m uvicorn src.fraud.api:app
 ```
 
-Training creates `models/fraud_model.joblib`. Train before running `python -m pytest` as well.
+Then open http://localhost:8000/docs to try the API in your browser.
 
 ## Run with Docker
 
-```sh
+```bash
 docker build -t card-fraud-api .
 docker run --rm -p 127.0.0.1:8000:8000 card-fraud-api
 ```
 
-The image trains the model during the build. Open [Swagger UI](http://localhost:8000/docs) to try `GET /health` and `POST /score`. A score request with a negative `amount` should return HTTP 422.
+The image trains the model during the build, so it always contains one.
+
+## Project structure
+
+```
+src/fraud/
+  generate.py      synthetic transaction generator
+  features.py      feature engineering and time-based split
+  evaluate.py      cost model, threshold search, chart, reason codes
+  train.py         training, evaluation and model export
+  api.py           FastAPI scoring service
+tests/             feature, split and API tests
+notebooks/         exploratory analysis
+docs/              design decisions and interview notes
+reports/           cost curve chart
+Dockerfile
+```
+
+## About the data
+
+All data is synthetic and generated by this repository. The fraud rate (0.83%) is set higher than real card portfolios, which run closer to 0.1%, so the model has enough fraud cases to learn from. No real customer or bank data is used.
+
+## Design decisions
+
+Why lognormal amounts, why PR AUC, why scale before logistic regression, why reason codes matter for a Canadian bank under OSFI Guideline E-23, and more: see [docs/design_decisions.md](docs/design_decisions.md).
+
+## What I would add next
+
+- XGBoost as a challenger model, compared on the same cost curve
+- Drift monitoring with the population stability index on each feature
+- A streaming version that scores transactions from Kafka
+
+## Author
+
+**Shivam Joshi** · Data analyst and data scientist · Toronto
+[LinkedIn](https://www.linkedin.com/in/shivamjoshi0312/) · [GitHub](https://github.com/Shivam3090)

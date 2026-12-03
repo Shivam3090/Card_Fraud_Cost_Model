@@ -24,7 +24,11 @@ def rules_engine(df: pd.DataFrame) -> pd.Series:
 
 def main():
     df = make_features(generate())
-    train, test = split_by_time(df)
+
+    # Three time-ordered sets: train (fit the model), valid (choose the threshold),
+    # test (score once, untouched until the end)
+    train_all, test = split_by_time(df)
+    train, valid = split_by_time(train_all, train_frac=0.8)
 
     X_train, y_train = train[Features], train["is_fraud"]
     X_test, y_test = test[Features], test["is_fraud"]
@@ -35,27 +39,31 @@ def main():
     scores = model.predict_proba(X_test)[:, 1]
     rules = rules_engine(test)
 
-    print(f"Test rows: {len(test)}, fraud cases: {y_test.sum()}")
+    print(
+        f"Train rows: {len(train):,}, valid rows: {len(valid):,}, test rows: {len(test):,}"
+    )
+    print(f"Fraud cases in test: {y_test.sum()}")
     print(f"Model ROC AUC: {roc_auc_score(y_test, scores):.3f}")
     print(f"Rules ROC AUC: {roc_auc_score(y_test, rules):.3f}")
-    print(f"Model PR AUC: {average_precision_score(y_test, scores):.3f}")
-    print(f"Rules PR AUC: {average_precision_score(y_test, rules):.3f}")
+    print(f"Model PR AUC:  {average_precision_score(y_test, scores):.3f}")
+    print(f"Rules PR AUC:  {average_precision_score(y_test, rules):.3f}")
 
-    # --- Cost evaluation ---
+    # --- Choose thresholds on the VALIDATION set ---
+    v_scores = model.predict_proba(valid[Features])[:, 1]
+    v_y, v_amount = valid["is_fraud"].values, valid["amount"].values
+    t_p, _, _ = best_threshold(v_scores, v_y, v_amount, np.arange(0.01, 0.99, 0.01))
+    t_e, _, _ = best_threshold(v_scores * v_amount, v_y, v_amount, np.arange(0, 300, 2))
+
+    # --- Score once on the TEST set ---
     y, amount = y_test.values, test["amount"].values
-
-    rules_value = net_value(rules, y, amount)
-
-    # A) rank by probability
-    t_p, v_p, curve_p = best_threshold(scores, y, amount, np.arange(0.01, 0.99, 0.01))
-
-    # B) rank by expected loss = probability * amount
     expected_loss = scores * amount
-    t_e, v_e, curve_e = best_threshold(expected_loss, y, amount, np.arange(0, 300, 2))
+    rules_value = net_value(rules, y, amount)
+    v_p = net_value(scores >= t_p, y, amount)
+    v_e = net_value(expected_loss >= t_e, y, amount)
 
-    print(f"Rules: ${rules_value:,.0f}")
-    print(f"Probability: ${v_p:,.0f}  (threshold {t_p:.2f})")
-    print(f"Expected loss: ${v_e:,.0f}  (threshold ${t_e})")
+    print(f"Rules:          ${rules_value:,.0f}")
+    print(f"Probability:    ${v_p:,.0f}  (threshold {t_p:.2f}, chosen on validation)")
+    print(f"Expected loss:  ${v_e:,.0f}  (threshold ${t_e}, chosen on validation)")
 
     fraud = y == 1
     total_fraud_dollars = amount[fraud].sum()
@@ -71,12 +79,16 @@ def main():
             else "N/A"
         )
         print(
-            f"{name}: {flagged.sum():,} alerts, {share_stopped} of fraud dollars stopped"
+            f"{name}: {flagged.sum():,} alerts, {caught.sum()} fraud caught, "
+            f"{share_stopped} of fraud dollars stopped"
         )
 
+    # Cost curve on the test set, for the chart (the threshold was fixed on validation)
+    curve_thresholds = np.arange(0, 300, 2)
+    curve_e = [net_value(expected_loss >= t, y, amount) for t in curve_thresholds]
     Path("reports").mkdir(exist_ok=True)
     plot_cost_curve(
-        np.arange(0, 300, 2), curve_e, rules_value, t_e, "reports/cost_curve.png"
+        curve_thresholds, curve_e, rules_value, t_e, "reports/cost_curve.png"
     )
 
     alerts = test.assign(probability=scores, expected_loss=expected_loss)
@@ -86,7 +98,6 @@ def main():
         .head(5)
     )
     alerts["reasons"] = reason_codes(model, alerts[Features])
-
     print(
         alerts[["amount", "probability", "expected_loss", "is_fraud", "reasons"]]
         .round(2)
@@ -100,11 +111,6 @@ def main():
     Path("models").mkdir(exist_ok=True)
     joblib.dump({"model": model, "threshold": t_e}, "models/fraud_model.joblib")
     print("Saved models/fraud_model.joblib")
-
-    train_all, test = split_by_time(df)
-    train, valid = split_by_time(
-        train_all, train_frac=0.8
-    )  # last 20% of training = validation
 
 
 if __name__ == "__main__":
